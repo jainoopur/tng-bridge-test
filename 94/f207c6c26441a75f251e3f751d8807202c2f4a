@@ -1,0 +1,19 @@
+index.html
+  s_94847b1e40c12b::t_044af7fef4f7cd 11,13-46,48,60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "94f207c6c26441a75f251e3f751d8807202c2f4a",
+  "prompts": {},
+  "sessions": {
+    "s_94847b1e40c12b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ffc9f2bc-b9ae-40ab-9242-3a60dd0e5ce2",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Noopur Jain <noopur.jain@foodpanda.com>"
+    }
+  }
+}
