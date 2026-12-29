@@ -8,10 +8,44 @@
 </head>
 <body>
   <h1>TNG JSBridge Test</h1>
+  <pre id="status"></pre>
   <script>
-    console.log("WAITING for tngdJSBridgeReady event");
+    // ?iframe=1            hidden iframes whose srcdoc is reassigned every 2s (the behaviour seen from the Incognia SDK)
+    // ?iframe=1&ms=500     reassign interval in ms
+    // ?iframe=1&count=3    number of iframes
+    const params = new URLSearchParams(location.search);
+    const statusEl = document.getElementById('status');
+    const log = (msg) => {
+      const line = Math.round(performance.now()) + 'ms  ' + msg;
+      console.log(line);
+      statusEl.textContent += line + '\n';
+    };
+    log('iframe loop: ' + (params.get('iframe') === '1' ? 'ON' : 'OFF') + ', readyState=' + document.readyState);
+    document.addEventListener('readystatechange', () => log('readyState=' + document.readyState));
+    window.addEventListener('load', () => log('window load event fired'));
+
+    if (params.get('iframe') === '1') {
+      const intervalMs = Number(params.get('ms')) || 2000;
+      const count = Number(params.get('count')) || 1;
+      document.addEventListener('DOMContentLoaded', () => {
+        for (let i = 0; i < count; i++) {
+          const frame = document.createElement('iframe');
+          frame.style.cssText = 'position:absolute;visibility:hidden;width:0;height:0;border:0';
+          document.body.appendChild(frame);
+          const assign = () => {
+            frame.srcdoc = '<!doctype html><html><body>' + crypto.randomUUID() + '</body></html>';
+          };
+          assign();
+          setInterval(assign, intervalMs);
+        }
+        log('started ' + count + ' iframe(s), srcdoc every ' + intervalMs + 'ms');
+      });
+    }
+  </script>
+  <script>
+    log("WAITING for tngdJSBridgeReady event");
     document.addEventListener('tngdJSBridgeReady', () => {
-      console.log("tng event received correctly");
+      log("tngdJSBridgeReady received, bridge present=" + !!window.tngdJSBridge);
       console.log("attempting to call get auth code");
       window.tngdJSBridge.call(
         'getAuthCode',
@@ -23,7 +57,7 @@
           grantType: 'AUTHORIZATION_CODE'
         },
         ({ authCode, errorCode }) => {
-          console.log("received from get auth code", authCode, errorCode);
+          log("getAuthCode answered, authCode present=" + !!authCode + ", errorCode=" + errorCode);
         }
       );
     });
