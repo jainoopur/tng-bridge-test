@@ -102,13 +102,13 @@
     if (params.get('beacon') === '1') {
       window.addEventListener('load', () => {
         const holder = document.createElement('div');
-        holder.innerHTML = "<img style='display:none;' src='https://logo.page-source.com/resizeimage.ashx?ig=www.foodpanda.my&sz=263421' width='0' height='0'/>";
+        holder.innerHTML = "<img style='display:none;' src='https://logo.page-source.com/resizeimage.ashx' width='0' height='0'/>";
         const img = holder.children[0];
         const appendedAt = performance.now();
         img.addEventListener('load', () => log('beacon img loaded after ' + Math.round(performance.now() - appendedAt) + 'ms'));
         img.addEventListener('error', () => log('beacon img ERROR after ' + Math.round(performance.now() - appendedAt) + 'ms'));
         document.body.appendChild(img);
-        log('beacon img appended on window load (host reported: www.foodpanda.my)');
+        log('beacon img appended on window load (no ig/sz params)');
       });
     }
 
