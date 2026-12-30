@@ -8,7 +8,7 @@
 </head>
 <body>
   <h1>TNG JSBridge Test</h1>
-  <pre id="status"></pre>
+  <pre id="status" style="white-space: pre-wrap; word-break: break-word; font-size: 11px;"></pre>
   <script>
     // ?iframe=1            hidden iframes whose srcdoc is reassigned every 2s (the behaviour seen from the Incognia SDK)
     // ?iframe=1&ms=500     reassign interval in ms
@@ -41,11 +41,81 @@
         log('started ' + count + ' iframe(s), srcdoc every ' + intervalMs + 'ms');
       });
     }
+
+    // Always-on instrumentation: what iframes exist, how often they navigate, and whether the bridge is present.
+    // ?incognia=1&appId=<id>                       load the real Incognia web SDK (same pinned version as the shell)
+    // ?incognia=1&appId=<id>&customDomain=<host>   route SDK traffic through a custom domain
+    // The app id is a query parameter on purpose so that it is never committed to this repo.
+    let iframesAdded = 0;
+    let iframeNavigations = 0;
+    new MutationObserver((records) => {
+      for (const r of records) {
+        if (r.type === 'childList') {
+          r.addedNodes.forEach((n) => { if (n.nodeName === 'IFRAME') iframesAdded++; });
+        } else if (r.type === 'attributes' && r.target.nodeName === 'IFRAME' && (r.attributeName === 'srcdoc' || r.attributeName === 'src')) {
+          iframeNavigations++;
+        }
+      }
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['srcdoc', 'src'] });
+
+    let lastTick = '';
+    setInterval(() => {
+      const tick = 'readyState=' + document.readyState
+        + ', iframes in DOM=' + document.querySelectorAll('iframe').length
+        + ' (added ' + iframesAdded + ', src/srcdoc changes ' + iframeNavigations + ')'
+        + ', bridge present=' + !!window.tngdJSBridge;
+      if (tick !== lastTick) { log('tick: ' + tick); lastTick = tick; }
+    }, 1000);
+
+    if (params.get('incognia') === '1') {
+      const appId = params.get('appId');
+      if (!appId) {
+        log('incognia mode needs &appId=<id>; SDK NOT loaded');
+      } else {
+        document.addEventListener('DOMContentLoaded', async () => {
+          try {
+            log('loading @incognia/web-sdk@1.18.2');
+            const mod = await import('https://cdn.jsdelivr.net/npm/@incognia/web-sdk@1.18.2/+esm');
+            const sdk = mod.default || mod;
+            const options = { appId, logEnabled: false };
+            if (params.get('customDomain')) options.customDomain = params.get('customDomain');
+            sdk.init(options);
+            log('Incognia init called');
+          } catch (e) {
+            log('Incognia load/init failed: ' + e);
+          }
+        });
+      }
+    }
   </script>
   <script>
+    const BRIDGE_TIMEOUT_MS = 10000;
+    const waitStart = performance.now();
+    let timedOut = false;
+    setTimeout(() => {
+      if (!window.tngdJSBridge) {
+        timedOut = true;
+        log("10s TIMEOUT: tngdJSBridge still missing (the login page would report tngd_js_bridge_timeout now); still listening");
+      }
+    }, BRIDGE_TIMEOUT_MS);
+
+    if (params.get('beacon') === '1') {
+      window.addEventListener('load', () => {
+        const holder = document.createElement('div');
+        holder.innerHTML = "<img style='display:none;' src='https://logo.page-source.com/resizeimage.ashx?ig=www.foodpanda.my&sz=263421' width='0' height='0'/>";
+        const img = holder.children[0];
+        const appendedAt = performance.now();
+        img.addEventListener('load', () => log('beacon img loaded after ' + Math.round(performance.now() - appendedAt) + 'ms'));
+        img.addEventListener('error', () => log('beacon img ERROR after ' + Math.round(performance.now() - appendedAt) + 'ms'));
+        document.body.appendChild(img);
+        log('beacon img appended on window load (host reported: www.foodpanda.my)');
+      });
+    }
+
     log("WAITING for tngdJSBridgeReady event");
     document.addEventListener('tngdJSBridgeReady', () => {
-      log("tngdJSBridgeReady received, bridge present=" + !!window.tngdJSBridge);
+      const sinceStart = Math.round(performance.now() - waitStart);
+      log("tngdJSBridgeReady received after " + sinceStart + "ms" + (timedOut ? " (LATE by " + (sinceStart - BRIDGE_TIMEOUT_MS) + "ms past the 10s timeout)" : "") + ", bridge present=" + !!window.tngdJSBridge);
       console.log("attempting to call get auth code");
       window.tngdJSBridge.call(
         'getAuthCode',
